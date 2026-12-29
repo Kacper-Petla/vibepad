@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Xbox BT Pad</string>
+    <string name="status_disconnected">Rozłączony</string>
+    <string name="status_registering">Inicjalizacja Bluetooth HID…</string>
+    <string name="status_ready">Gotowy do połączenia</string>
+    <string name="status_connecting">Łączenie z %1$s…</string>
+    <string name="status_connected">Połączono: %1$s</string>
+    <string name="btn_connect">Połącz z PC</string>
+    <string name="btn_disconnect">Rozłącz</string>
+    <string name="btn_discoverable">Paruj</string>
+    <string name="mode_pad">Pad</string>
+    <string name="mode_mouse">Mysz</string>
+    <string name="mode_keyboard">Klawiatura</string>
+    <string name="dialog_select_pc">Wybierz komputer (sparowane urządzenia)</string>
+    <string name="dialog_no_paired">Brak sparowanych urządzeń. Kliknij „Paruj” i dodaj telefon w ustawieniach Bluetooth na komputerze.</string>
+    <string name="dialog_help_title">Jak połączyć z komputerem (3w1: Pad + Mysz + Klawiatura)?</string>
+    <string name="dialog_help_message">1. Jeśli telefon był wcześniej sparowany z komputerem (np. z inną aplikacją Bluetooth), najpierw USUŃ telefon w ustawieniach Bluetooth na Windows i zapomnij PC na telefonie.\n2. Otwórz tę aplikację i poczekaj na status „Gotowy do połączenia”.\n3. Kliknij „Paruj”, a następnie dodaj telefon w ustawieniach Bluetooth na komputerze.\n4. Kliknij „Połącz z PC” i wybierz komputer.\n\nPo jednym sparowaniu Windows wykryje jednocześnie Pada, Myszkę i Klawiaturę — przełączaj tryby przyciskami Pad / Mysz / Klawiatura na górnym pasku!</string>
+</resources>
