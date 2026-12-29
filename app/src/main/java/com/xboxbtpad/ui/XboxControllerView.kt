@@ -3,6 +3,7 @@ package com.xboxbtpad.ui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
@@ -16,14 +17,14 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import com.xboxbtpad.hid.GamepadState
+import org.json.JSONObject
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
 
 /**
- * Full-screen landscape multi-touch Xbox controller canvas.
- * Supports simultaneous thumbsticks, triggers, bumpers, D-Pad, and face buttons
- * with minimal input latency and optional haptic feedback.
+ * Full-screen landscape multi-touch Xbox controller canvas with a built-in
+ * Layout Edit Mode (drag any button/stick/D-pad anywhere + resize + save/reset).
  */
 class XboxControllerView @JvmOverloads constructor(
     context: Context,
@@ -36,7 +37,9 @@ class XboxControllerView @JvmOverloads constructor(
     }
 
     var onStateChangeListener: OnStateChangeListener? = null
+    var onEditSelectionChanged: ((label: String?) -> Unit)? = null
     var hapticsEnabled: Boolean = true
+
     var isConnected: Boolean = false
         set(value) {
             if (field != value) {
@@ -45,6 +48,37 @@ class XboxControllerView @JvmOverloads constructor(
             }
         }
 
+    var isEditMode: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                if (value) {
+                    resetAllInputs()
+                } else {
+                    selectedEditKey = null
+                    draggingEditKey = null
+                    onEditSelectionChanged?.invoke(null)
+                }
+                invalidate()
+            }
+        }
+
+    data class ControlTransform(
+        var normX: Float,
+        var normY: Float,
+        var scale: Float = 1f
+    )
+
+    private val defaultTransforms = mutableMapOf<String, ControlTransform>()
+    private val customTransforms = mutableMapOf<String, ControlTransform>()
+
+    private var selectedEditKey: String? = null
+    private var draggingEditKey: String? = null
+    private var dragOffsetX = 0f
+    private var dragOffsetY = 0f
+    private var viewW = 0f
+    private var viewH = 0f
+
     private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
     } else {
@@ -52,8 +86,8 @@ class XboxControllerView @JvmOverloads constructor(
         context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 
-    // Geometry definitions recomputed in onSizeChanged
     private data class CircleButton(
+        val key: String,
         val bit: Int,
         val label: String,
         val cx: Float,
@@ -67,6 +101,7 @@ class XboxControllerView @JvmOverloads constructor(
     }
 
     private data class PillButton(
+        val key: String,
         val id: ControlId,
         val label: String,
         val rect: RectF,
@@ -76,6 +111,8 @@ class XboxControllerView @JvmOverloads constructor(
     }
 
     private data class StickArea(
+        val key: String,
+        val label: String,
         val cx: Float,
         val cy: Float,
         val outerRadius: Float,
@@ -94,8 +131,8 @@ class XboxControllerView @JvmOverloads constructor(
         data class DigitalButton(val bit: Int) : ControlId()
     }
 
-    private var leftStick = StickArea(0f, 0f, 1f, 1f)
-    private var rightStick = StickArea(0f, 0f, 1f, 1f)
+    private var leftStick = StickArea(KEY_LS, "LS", 0f, 0f, 1f, 1f)
+    private var rightStick = StickArea(KEY_RS, "RS", 0f, 0f, 1f, 1f)
     private var dpadCenterX = 0f
     private var dpadCenterY = 0f
     private var dpadRadius = 1f
@@ -103,7 +140,7 @@ class XboxControllerView @JvmOverloads constructor(
     private val circleButtons = mutableListOf<CircleButton>()
     private val pillButtons = mutableListOf<PillButton>()
 
-    // Active pointer tracking
+    // Active pointer tracking (play mode)
     private val pointerToControl = mutableMapOf<Int, ControlId>()
     private var leftStickPointerId: Int = MotionEvent.INVALID_POINTER_ID
     private var rightStickPointerId: Int = MotionEvent.INVALID_POINTER_ID
@@ -142,199 +179,235 @@ class XboxControllerView @JvmOverloads constructor(
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         color = Color.parseColor("#B8C2CC")
     }
+    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#223042")
+        strokeWidth = 1.5f
+    }
+    private val editOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        color = Color.parseColor("#66BB6A")
+        pathEffect = DashPathEffect(floatArrayOf(12f, 8f), 0f)
+    }
+    private val editSelectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 5f
+        color = Color.parseColor("#FFCA28")
+    }
+    private val editBannerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = Color.parseColor("#FFCA28")
+        textSize = 30f
+    }
+
+    init {
+        initDefaultTransforms()
+    }
+
+    private fun initDefaultTransforms() {
+        defaultTransforms.clear()
+        defaultTransforms[KEY_LT] = ControlTransform(0.145f, 0.11f, 1f)
+        defaultTransforms[KEY_LB] = ControlTransform(0.145f, 0.255f, 1f)
+        defaultTransforms[KEY_RT] = ControlTransform(0.855f, 0.11f, 1f)
+        defaultTransforms[KEY_RB] = ControlTransform(0.855f, 0.255f, 1f)
+
+        defaultTransforms[KEY_LS] = ControlTransform(0.165f, 0.56f, 1f)
+        defaultTransforms[KEY_DPAD] = ControlTransform(0.355f, 0.72f, 1f)
+        defaultTransforms[KEY_RS] = ControlTransform(0.645f, 0.72f, 1f)
+
+        defaultTransforms[KEY_A] = ControlTransform(0.835f, 0.725f, 1f)
+        defaultTransforms[KEY_B] = ControlTransform(0.918f, 0.56f, 1f)
+        defaultTransforms[KEY_X] = ControlTransform(0.752f, 0.56f, 1f)
+        defaultTransforms[KEY_Y] = ControlTransform(0.835f, 0.395f, 1f)
+
+        defaultTransforms[KEY_VIEW] = ControlTransform(0.415f, 0.34f, 1f)
+        defaultTransforms[KEY_GUIDE] = ControlTransform(0.50f, 0.305f, 1f)
+        defaultTransforms[KEY_MENU] = ControlTransform(0.585f, 0.34f, 1f)
+
+        defaultTransforms[KEY_L3] = ControlTransform(0.165f, 0.89f, 1f)
+        defaultTransforms[KEY_R3] = ControlTransform(0.835f, 0.89f, 1f)
+    }
+
+    private fun getTransform(key: String): ControlTransform {
+        return customTransforms[key]
+            ?: defaultTransforms[key]
+            ?: ControlTransform(0.5f, 0.5f, 1f)
+    }
+
+    fun adjustSelectedScale(delta: Float) {
+        val key = selectedEditKey ?: return
+        val base = getTransform(key)
+        val nextScale = (base.scale + delta).coerceIn(MIN_SCALE, MAX_SCALE)
+        customTransforms[key] = ControlTransform(base.normX, base.normY, nextScale)
+        rebuildGeometry()
+        invalidate()
+    }
+
+    fun resetCustomLayout() {
+        customTransforms.clear()
+        selectedEditKey = null
+        draggingEditKey = null
+        onEditSelectionChanged?.invoke(null)
+        rebuildGeometry()
+        invalidate()
+    }
+
+    fun exportLayoutJson(): String {
+        val root = JSONObject()
+        for ((key, tf) in customTransforms) {
+            val obj = JSONObject()
+            obj.put("x", tf.normX.toDouble())
+            obj.put("y", tf.normY.toDouble())
+            obj.put("s", tf.scale.toDouble())
+            root.put(key, obj)
+        }
+        return root.toString()
+    }
+
+    fun importLayoutJson(json: String?) {
+        customTransforms.clear()
+        if (!json.isNullOrBlank()) {
+            try {
+                val root = JSONObject(json)
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val obj = root.optJSONObject(key) ?: continue
+                    val x = obj.optDouble("x", 0.5).toFloat().coerceIn(0.03f, 0.97f)
+                    val y = obj.optDouble("y", 0.5).toFloat().coerceIn(0.04f, 0.96f)
+                    val s = obj.optDouble("s", 1.0).toFloat().coerceIn(MIN_SCALE, MAX_SCALE)
+                    customTransforms[key] = ControlTransform(x, y, s)
+                }
+            } catch (_: Exception) {
+                customTransforms.clear()
+            }
+        }
+        rebuildGeometry()
+        invalidate()
+    }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w <= 0 || h <= 0) return
+        viewW = w.toFloat()
+        viewH = h.toFloat()
 
         bgPaint.shader = LinearGradient(
-            0f, 0f, 0f, h.toFloat(),
+            0f, 0f, 0f, viewH,
             Color.parseColor("#11151B"),
             Color.parseColor("#0B0E12"),
             Shader.TileMode.CLAMP
         )
+        rebuildGeometry()
+    }
+
+    private fun rebuildGeometry() {
+        val w = viewW
+        val h = viewH
+        if (w <= 0f || h <= 0f) return
 
         val unit = min(w / 22f, h / 10.5f)
-        val marginX = w * 0.045f
-        val topY = h * 0.04f
-
-        // Shoulder pills: LT / RT on top, LB / RB right underneath
-        val shoulderW = w * 0.20f
-        val triggerH = unit * 1.45f
-        val bumperH = unit * 1.15f
-        val shoulderGap = unit * 0.35f
+        val baseShoulderW = w * 0.20f
+        val baseTriggerH = unit * 1.45f
+        val baseBumperH = unit * 1.15f
 
         pillButtons.clear()
-        pillButtons.add(
-            PillButton(
-                id = ControlId.LeftTrigger,
-                label = "LT",
-                rect = RectF(marginX, topY, marginX + shoulderW, topY + triggerH),
-                accentColor = Color.parseColor("#107C10")
-            )
-        )
-        pillButtons.add(
-            PillButton(
-                id = ControlId.DigitalButton(GamepadState.BTN_LB),
-                label = "LB",
-                rect = RectF(
-                    marginX,
-                    topY + triggerH + shoulderGap,
-                    marginX + shoulderW,
-                    topY + triggerH + shoulderGap + bumperH
-                ),
-                accentColor = Color.parseColor("#2E86DE")
-            )
-        )
-        pillButtons.add(
-            PillButton(
-                id = ControlId.RightTrigger,
-                label = "RT",
-                rect = RectF(w - marginX - shoulderW, topY, w - marginX, topY + triggerH),
-                accentColor = Color.parseColor("#107C10")
-            )
-        )
-        pillButtons.add(
-            PillButton(
-                id = ControlId.DigitalButton(GamepadState.BTN_RB),
-                label = "RB",
-                rect = RectF(
-                    w - marginX - shoulderW,
-                    topY + triggerH + shoulderGap,
-                    w - marginX,
-                    topY + triggerH + shoulderGap + bumperH
-                ),
-                accentColor = Color.parseColor("#2E86DE")
-            )
-        )
+        addPill(KEY_LT, ControlId.LeftTrigger, "LT", baseShoulderW, baseTriggerH, Color.parseColor("#107C10"))
+        addPill(KEY_LB, ControlId.DigitalButton(GamepadState.BTN_LB), "LB", baseShoulderW, baseBumperH, Color.parseColor("#2E86DE"))
+        addPill(KEY_RT, ControlId.RightTrigger, "RT", baseShoulderW, baseTriggerH, Color.parseColor("#107C10"))
+        addPill(KEY_RB, ControlId.DigitalButton(GamepadState.BTN_RB), "RB", baseShoulderW, baseBumperH, Color.parseColor("#2E86DE"))
 
-        // Left Stick (upper-left, classic Xbox ergonomic placement)
-        val stickOuterR = unit * 2.35f
-        val stickKnobR = unit * 1.05f
+        val baseStickOuterR = unit * 2.35f
+        val baseStickKnobR = unit * 1.05f
+
+        val lsTf = getTransform(KEY_LS)
         leftStick = StickArea(
-            cx = w * 0.165f,
-            cy = h * 0.56f,
-            outerRadius = stickOuterR,
-            knobRadius = stickKnobR
+            key = KEY_LS,
+            label = "LS",
+            cx = lsTf.normX * w,
+            cy = lsTf.normY * h,
+            outerRadius = baseStickOuterR * lsTf.scale,
+            knobRadius = baseStickKnobR * lsTf.scale
         )
 
-        // D-Pad (lower-left-center)
-        dpadCenterX = w * 0.355f
-        dpadCenterY = h * 0.72f
-        dpadRadius = unit * 1.95f
-
-        // Right Stick (lower-right-center)
+        val rsTf = getTransform(KEY_RS)
         rightStick = StickArea(
-            cx = w * 0.645f,
-            cy = h * 0.72f,
-            outerRadius = stickOuterR * 0.92f,
-            knobRadius = stickKnobR * 0.92f
+            key = KEY_RS,
+            label = "RS",
+            cx = rsTf.normX * w,
+            cy = rsTf.normY * h,
+            outerRadius = baseStickOuterR * 0.92f * rsTf.scale,
+            knobRadius = baseStickKnobR * 0.92f * rsTf.scale
         )
 
-        // ABXY Face Buttons (upper-right diamond)
-        val abxyCenterX = w * 0.835f
-        val abxyCenterY = h * 0.56f
-        val abxySpread = unit * 1.75f
+        val dpadTf = getTransform(KEY_DPAD)
+        dpadCenterX = dpadTf.normX * w
+        dpadCenterY = dpadTf.normY * h
+        dpadRadius = unit * 1.95f * dpadTf.scale
+
         val faceBtnR = unit * 0.98f
-
-        circleButtons.clear()
-        circleButtons.add(
-            CircleButton(
-                bit = GamepadState.BTN_A,
-                label = "A",
-                cx = abxyCenterX,
-                cy = abxyCenterY + abxySpread,
-                radius = faceBtnR,
-                accentColor = Color.parseColor("#43B047")
-            )
-        )
-        circleButtons.add(
-            CircleButton(
-                bit = GamepadState.BTN_B,
-                label = "B",
-                cx = abxyCenterX + abxySpread,
-                cy = abxyCenterY,
-                radius = faceBtnR,
-                accentColor = Color.parseColor("#E53935")
-            )
-        )
-        circleButtons.add(
-            CircleButton(
-                bit = GamepadState.BTN_X,
-                label = "X",
-                cx = abxyCenterX - abxySpread,
-                cy = abxyCenterY,
-                radius = faceBtnR,
-                accentColor = Color.parseColor("#1E88E5")
-            )
-        )
-        circleButtons.add(
-            CircleButton(
-                bit = GamepadState.BTN_Y,
-                label = "Y",
-                cx = abxyCenterX,
-                cy = abxyCenterY - abxySpread,
-                radius = faceBtnR,
-                accentColor = Color.parseColor("#FBC02D")
-            )
-        )
-
-        // Center cluster: View (Back), Xbox Guide, Menu (Start)
-        val centerBtnY = h * 0.34f
         val smallBtnR = unit * 0.78f
         val guideBtnR = unit * 1.05f
-        circleButtons.add(
-            CircleButton(
-                bit = GamepadState.BTN_VIEW,
-                label = "VIEW",
-                cx = w * 0.415f,
-                cy = centerBtnY,
-                radius = smallBtnR,
-                accentColor = Color.parseColor("#546E7A")
-            )
-        )
-        circleButtons.add(
-            CircleButton(
-                bit = GamepadState.BTN_GUIDE,
-                label = "X",
-                cx = w * 0.50f,
-                cy = centerBtnY - unit * 0.35f,
-                radius = guideBtnR,
-                accentColor = Color.parseColor("#107C10"),
-                isGuide = true
-            )
-        )
-        circleButtons.add(
-            CircleButton(
-                bit = GamepadState.BTN_MENU,
-                label = "MENU",
-                cx = w * 0.585f,
-                cy = centerBtnY,
-                radius = smallBtnR,
-                accentColor = Color.parseColor("#546E7A")
-            )
-        )
-
-        // Dedicated L3 and R3 click buttons tucked cleanly near sticks
         val l3r3R = unit * 0.66f
-        circleButtons.add(
-            CircleButton(
-                bit = GamepadState.BTN_L3,
-                label = "L3",
-                cx = w * 0.165f,
-                cy = h * 0.89f,
-                radius = l3r3R,
-                accentColor = Color.parseColor("#607D8B")
+
+        circleButtons.clear()
+        addCircle(KEY_A, GamepadState.BTN_A, "A", faceBtnR, Color.parseColor("#43B047"))
+        addCircle(KEY_B, GamepadState.BTN_B, "B", faceBtnR, Color.parseColor("#E53935"))
+        addCircle(KEY_X, GamepadState.BTN_X, "X", faceBtnR, Color.parseColor("#1E88E5"))
+        addCircle(KEY_Y, GamepadState.BTN_Y, "Y", faceBtnR, Color.parseColor("#FBC02D"))
+
+        addCircle(KEY_VIEW, GamepadState.BTN_VIEW, "VIEW", smallBtnR, Color.parseColor("#546E7A"))
+        addCircle(KEY_GUIDE, GamepadState.BTN_GUIDE, "X", guideBtnR, Color.parseColor("#107C10"), isGuide = true)
+        addCircle(KEY_MENU, GamepadState.BTN_MENU, "MENU", smallBtnR, Color.parseColor("#546E7A"))
+
+        addCircle(KEY_L3, GamepadState.BTN_L3, "L3", l3r3R, Color.parseColor("#607D8B"))
+        addCircle(KEY_R3, GamepadState.BTN_R3, "R3", l3r3R, Color.parseColor("#607D8B"))
+    }
+
+    private fun addPill(
+        key: String,
+        id: ControlId,
+        label: String,
+        baseW: Float,
+        baseH: Float,
+        accentColor: Int
+    ) {
+        val tf = getTransform(key)
+        val cx = tf.normX * viewW
+        val cy = tf.normY * viewH
+        val halfW = (baseW * tf.scale) / 2f
+        val halfH = (baseH * tf.scale) / 2f
+        pillButtons.add(
+            PillButton(
+                key = key,
+                id = id,
+                label = label,
+                rect = RectF(cx - halfW, cy - halfH, cx + halfW, cy + halfH),
+                accentColor = accentColor
             )
         )
+    }
+
+    private fun addCircle(
+        key: String,
+        bit: Int,
+        label: String,
+        baseR: Float,
+        accentColor: Int,
+        isGuide: Boolean = false
+    ) {
+        val tf = getTransform(key)
         circleButtons.add(
             CircleButton(
-                bit = GamepadState.BTN_R3,
-                label = "R3",
-                cx = w * 0.835f,
-                cy = h * 0.89f,
-                radius = l3r3R,
-                accentColor = Color.parseColor("#607D8B")
+                key = key,
+                bit = bit,
+                label = label,
+                cx = tf.normX * viewW,
+                cy = tf.normY * viewH,
+                radius = baseR * tf.scale,
+                accentColor = accentColor,
+                isGuide = isGuide
             )
         )
     }
@@ -345,36 +418,84 @@ class XboxControllerView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        // Background
         canvas.drawRect(0f, 0f, w, h, bgPaint)
 
-        // Subtle controller silhouette panel
         val panelRect = RectF(w * 0.02f, h * 0.015f, w * 0.98f, h * 0.985f)
         canvas.drawRoundRect(panelRect, 48f, 48f, bodyGlowPaint)
-        strokePaint.color = Color.parseColor("#232A34")
+        strokePaint.color = if (isEditMode) Color.parseColor("#2D4F34") else Color.parseColor("#232A34")
         strokePaint.strokeWidth = 2.5f
         canvas.drawRoundRect(panelRect, 48f, 48f, strokePaint)
 
-        // Draw shoulder triggers & bumpers
-        for (pill in pillButtons) {
-            drawPillButton(canvas, pill)
+        if (isEditMode) {
+            drawEditGrid(canvas, w, h)
         }
 
-        // Draw analog sticks
+        for (pill in pillButtons) {
+            drawPillButton(canvas, pill)
+            if (isEditMode) {
+                val pad = 8f
+                val outline = RectF(pill.rect.left - pad, pill.rect.top - pad, pill.rect.right + pad, pill.rect.bottom + pad)
+                val p = if (pill.key == selectedEditKey) editSelectedPaint else editOutlinePaint
+                canvas.drawRoundRect(outline, 18f, 18f, p)
+            }
+        }
+
         drawStick(canvas, leftStick, leftX, leftY, "LS")
         drawStick(canvas, rightStick, rightX, rightY, "RS")
+        if (isEditMode) {
+            canvas.drawCircle(
+                leftStick.cx, leftStick.cy, leftStick.outerRadius + 10f,
+                if (KEY_LS == selectedEditKey) editSelectedPaint else editOutlinePaint
+            )
+            canvas.drawCircle(
+                rightStick.cx, rightStick.cy, rightStick.outerRadius + 10f,
+                if (KEY_RS == selectedEditKey) editSelectedPaint else editOutlinePaint
+            )
+        }
 
-        // Draw 8-way D-Pad
         drawDPad(canvas)
+        if (isEditMode) {
+            canvas.drawCircle(
+                dpadCenterX, dpadCenterY, dpadRadius * 1.12f,
+                if (KEY_DPAD == selectedEditKey) editSelectedPaint else editOutlinePaint
+            )
+        }
 
-        // Draw circular buttons (ABXY, View, Guide, Menu, L3, R3)
         for (btn in circleButtons) {
             drawCircleButton(canvas, btn)
+            if (isEditMode) {
+                canvas.drawCircle(
+                    btn.cx, btn.cy, btn.radius + 9f,
+                    if (btn.key == selectedEditKey) editSelectedPaint else editOutlinePaint
+                )
+            }
+        }
+
+        if (isEditMode) {
+            canvas.drawText(
+                "TRYB EDYCJI — przeciągnij dowolny przycisk • użyj - / + u góry, aby zmienić rozmiar",
+                w / 2f,
+                h - 18f,
+                editBannerPaint
+            )
+        }
+    }
+
+    private fun drawEditGrid(canvas: Canvas, w: Float, h: Float) {
+        val cols = 12
+        val rows = 6
+        for (i in 1 until cols) {
+            val x = w * i / cols
+            canvas.drawLine(x, 0f, x, h, gridPaint)
+        }
+        for (j in 1 until rows) {
+            val y = h * j / rows
+            canvas.drawLine(0f, y, w, y, gridPaint)
         }
     }
 
     private fun drawPillButton(canvas: Canvas, pill: PillButton) {
-        val pressed = when (val id = pill.id) {
+        val pressed = !isEditMode && when (val id = pill.id) {
             ControlId.LeftTrigger -> currentState.leftTrigger > 0.05f
             ControlId.RightTrigger -> currentState.rightTrigger > 0.05f
             is ControlId.DigitalButton -> currentState.isPressed(id.bit)
@@ -395,9 +516,8 @@ class XboxControllerView @JvmOverloads constructor(
     }
 
     private fun drawStick(canvas: Canvas, stick: StickArea, xVal: Float, yVal: Float, label: String) {
-        val active = xVal != 0f || yVal != 0f
+        val active = !isEditMode && (xVal != 0f || yVal != 0f)
 
-        // Outer socket
         fillPaint.color = Color.parseColor("#141920")
         canvas.drawCircle(stick.cx, stick.cy, stick.outerRadius, fillPaint)
 
@@ -405,13 +525,11 @@ class XboxControllerView @JvmOverloads constructor(
         strokePaint.strokeWidth = if (active) 5f else 3f
         canvas.drawCircle(stick.cx, stick.cy, stick.outerRadius, strokePaint)
 
-        // Subtle crosshair guide
         strokePaint.color = Color.parseColor("#1F2630")
         strokePaint.strokeWidth = 2f
         canvas.drawLine(stick.cx - stick.outerRadius * 0.65f, stick.cy, stick.cx + stick.outerRadius * 0.65f, stick.cy, strokePaint)
         canvas.drawLine(stick.cx, stick.cy - stick.outerRadius * 0.65f, stick.cx, stick.cy + stick.outerRadius * 0.65f, strokePaint)
 
-        // Thumbstick cap
         val maxTravel = stick.outerRadius - stick.knobRadius * 0.65f
         val knobX = stick.cx + xVal * maxTravel
         val knobY = stick.cy + yVal * maxTravel
@@ -419,7 +537,6 @@ class XboxControllerView @JvmOverloads constructor(
         fillPaint.color = if (active) Color.parseColor("#2E3845") else Color.parseColor("#252D38")
         canvas.drawCircle(knobX, knobY, stick.knobRadius, fillPaint)
 
-        // Concave inner ring
         fillPaint.color = Color.parseColor("#1B212A")
         canvas.drawCircle(knobX, knobY, stick.knobRadius * 0.72f, fillPaint)
 
@@ -436,25 +553,22 @@ class XboxControllerView @JvmOverloads constructor(
         val r = dpadRadius
         val arm = r * 0.34f
 
-        // Dish background circle
         fillPaint.color = Color.parseColor("#141920")
         canvas.drawCircle(dpadCenterX, dpadCenterY, r * 1.06f, fillPaint)
         strokePaint.color = Color.parseColor("#2C3542")
         strokePaint.strokeWidth = 2.5f
         canvas.drawCircle(dpadCenterX, dpadCenterY, r * 1.06f, strokePaint)
 
-        val upPressed = dpadHat == GamepadState.HAT_UP || dpadHat == GamepadState.HAT_UP_LEFT || dpadHat == GamepadState.HAT_UP_RIGHT
-        val downPressed = dpadHat == GamepadState.HAT_DOWN || dpadHat == GamepadState.HAT_DOWN_LEFT || dpadHat == GamepadState.HAT_DOWN_RIGHT
-        val leftPressed = dpadHat == GamepadState.HAT_LEFT || dpadHat == GamepadState.HAT_UP_LEFT || dpadHat == GamepadState.HAT_DOWN_LEFT
-        val rightPressed = dpadHat == GamepadState.HAT_RIGHT || dpadHat == GamepadState.HAT_UP_RIGHT || dpadHat == GamepadState.HAT_DOWN_RIGHT
+        val upPressed = !isEditMode && (dpadHat == GamepadState.HAT_UP || dpadHat == GamepadState.HAT_UP_LEFT || dpadHat == GamepadState.HAT_UP_RIGHT)
+        val downPressed = !isEditMode && (dpadHat == GamepadState.HAT_DOWN || dpadHat == GamepadState.HAT_DOWN_LEFT || dpadHat == GamepadState.HAT_DOWN_RIGHT)
+        val leftPressed = !isEditMode && (dpadHat == GamepadState.HAT_LEFT || dpadHat == GamepadState.HAT_UP_LEFT || dpadHat == GamepadState.HAT_DOWN_LEFT)
+        val rightPressed = !isEditMode && (dpadHat == GamepadState.HAT_RIGHT || dpadHat == GamepadState.HAT_UP_RIGHT || dpadHat == GamepadState.HAT_DOWN_RIGHT)
 
-        // Cross arms
         drawDPadArm(canvas, RectF(dpadCenterX - arm, dpadCenterY - r, dpadCenterX + arm, dpadCenterY - arm * 0.6f), upPressed)
         drawDPadArm(canvas, RectF(dpadCenterX - arm, dpadCenterY + arm * 0.6f, dpadCenterX + arm, dpadCenterY + r), downPressed)
         drawDPadArm(canvas, RectF(dpadCenterX - r, dpadCenterY - arm, dpadCenterX - arm * 0.6f, dpadCenterY + arm), leftPressed)
         drawDPadArm(canvas, RectF(dpadCenterX + arm * 0.6f, dpadCenterY - arm, dpadCenterX + r, dpadCenterY + arm), rightPressed)
 
-        // Center hub
         fillPaint.color = Color.parseColor("#222933")
         canvas.drawCircle(dpadCenterX, dpadCenterY, arm * 0.95f, fillPaint)
     }
@@ -468,7 +582,7 @@ class XboxControllerView @JvmOverloads constructor(
     }
 
     private fun drawCircleButton(canvas: Canvas, btn: CircleButton) {
-        val pressed = currentState.isPressed(btn.bit)
+        val pressed = !isEditMode && currentState.isPressed(btn.bit)
 
         if (btn.isGuide) {
             fillPaint.color = when {
@@ -493,7 +607,6 @@ class XboxControllerView @JvmOverloads constructor(
             return
         }
 
-        // Standard face / small buttons
         fillPaint.color = if (pressed) btn.accentColor else Color.parseColor("#202630")
         canvas.drawCircle(btn.cx, btn.cy, btn.radius, fillPaint)
 
@@ -509,28 +622,26 @@ class XboxControllerView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (isEditMode) {
+            return handleEditTouch(event)
+        }
+
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val idx = event.actionIndex
                 val pointerId = event.getPointerId(idx)
-                val x = event.getX(idx)
-                val y = event.getY(idx)
-                handlePointerDown(pointerId, x, y)
+                handlePointerDown(pointerId, event.getX(idx), event.getY(idx))
             }
 
             MotionEvent.ACTION_MOVE -> {
                 for (i in 0 until event.pointerCount) {
-                    val pointerId = event.getPointerId(i)
-                    val x = event.getX(i)
-                    val y = event.getY(i)
-                    handlePointerMove(pointerId, x, y)
+                    handlePointerMove(event.getPointerId(i), event.getX(i), event.getY(i))
                 }
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 val idx = event.actionIndex
-                val pointerId = event.getPointerId(idx)
-                handlePointerUp(pointerId)
+                handlePointerUp(event.getPointerId(idx))
             }
 
             MotionEvent.ACTION_CANCEL -> {
@@ -540,8 +651,71 @@ class XboxControllerView @JvmOverloads constructor(
         return true
     }
 
+    private fun handleEditTouch(event: MotionEvent): Boolean {
+        if (viewW <= 0f || viewH <= 0f) return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val hit = findEditableControlAt(event.x, event.y)
+                if (hit != null) {
+                    val (key, label, cx, cy) = hit
+                    selectedEditKey = key
+                    draggingEditKey = key
+                    dragOffsetX = event.x - cx
+                    dragOffsetY = event.y - cy
+                    onEditSelectionChanged?.invoke(label)
+                    invalidate()
+                } else {
+                    selectedEditKey = null
+                    draggingEditKey = null
+                    onEditSelectionChanged?.invoke(null)
+                    invalidate()
+                }
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val key = draggingEditKey ?: return true
+                val newCx = (event.x - dragOffsetX).coerceIn(viewW * 0.04f, viewW * 0.96f)
+                val newCy = (event.y - dragOffsetY).coerceIn(viewH * 0.05f, viewH * 0.95f)
+                val cur = getTransform(key)
+                customTransforms[key] = ControlTransform(newCx / viewW, newCy / viewH, cur.scale)
+                rebuildGeometry()
+                invalidate()
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                draggingEditKey = null
+            }
+        }
+        return true
+    }
+
+    private data class EditableHit(val key: String, val label: String, val cx: Float, val cy: Float)
+
+    private fun findEditableControlAt(x: Float, y: Float): EditableHit? {
+        for (btn in circleButtons) {
+            if (btn.hitTest(x, y, slop = 1.2f)) {
+                val label = if (btn.isGuide) "Xbox" else btn.label
+                return EditableHit(btn.key, label, btn.cx, btn.cy)
+            }
+        }
+        for (pill in pillButtons) {
+            if (pill.hitTest(x, y)) {
+                return EditableHit(pill.key, pill.label, pill.rect.centerX(), pill.rect.centerY())
+            }
+        }
+        if (leftStick.hitTest(x, y)) {
+            return EditableHit(KEY_LS, "Lewa gałka", leftStick.cx, leftStick.cy)
+        }
+        if (rightStick.hitTest(x, y)) {
+            return EditableHit(KEY_RS, "Prawa gałka", rightStick.cx, rightStick.cy)
+        }
+        if (hypot((x - dpadCenterX).toDouble(), (y - dpadCenterY).toDouble()) <= dpadRadius * 1.25f) {
+            return EditableHit(KEY_DPAD, "D-Pad", dpadCenterX, dpadCenterY)
+        }
+        return null
+    }
+
     private fun handlePointerDown(pointerId: Int, x: Float, y: Float) {
-        // 1. Check shoulder pills
         for (pill in pillButtons) {
             if (pill.hitTest(x, y)) {
                 pointerToControl[pointerId] = pill.id
@@ -551,7 +725,6 @@ class XboxControllerView @JvmOverloads constructor(
             }
         }
 
-        // 2. Check circular buttons
         for (btn in circleButtons) {
             if (btn.hitTest(x, y)) {
                 pointerToControl[pointerId] = ControlId.DigitalButton(btn.bit)
@@ -561,7 +734,6 @@ class XboxControllerView @JvmOverloads constructor(
             }
         }
 
-        // 3. Check Left Stick
         if (leftStickPointerId == MotionEvent.INVALID_POINTER_ID && leftStick.hitTest(x, y)) {
             leftStickPointerId = pointerId
             pointerToControl[pointerId] = ControlId.LeftStick
@@ -570,7 +742,6 @@ class XboxControllerView @JvmOverloads constructor(
             return
         }
 
-        // 4. Check Right Stick
         if (rightStickPointerId == MotionEvent.INVALID_POINTER_ID && rightStick.hitTest(x, y)) {
             rightStickPointerId = pointerId
             pointerToControl[pointerId] = ControlId.RightStick
@@ -579,7 +750,6 @@ class XboxControllerView @JvmOverloads constructor(
             return
         }
 
-        // 5. Check D-Pad
         if (dpadPointerId == MotionEvent.INVALID_POINTER_ID &&
             hypot((x - dpadCenterX).toDouble(), (y - dpadCenterY).toDouble()) <= dpadRadius * 1.25f
         ) {
@@ -689,7 +859,6 @@ class XboxControllerView @JvmOverloads constructor(
             dpadHat = GamepadState.HAT_CENTER
             return
         }
-        // Angle in degrees where 0 = Up, 90 = Right, 180 = Down, 270 = Left
         var angleDeg = Math.toDegrees(atan2(dx.toDouble(), -dy.toDouble()))
         if (angleDeg < 0) angleDeg += 360.0
 
@@ -754,5 +923,24 @@ class XboxControllerView @JvmOverloads constructor(
 
     companion object {
         private const val STICK_DEADZONE = 0.06f
+        private const val MIN_SCALE = 0.65f
+        private const val MAX_SCALE = 1.65f
+
+        const val KEY_LT = "LT"
+        const val KEY_LB = "LB"
+        const val KEY_RT = "RT"
+        const val KEY_RB = "RB"
+        const val KEY_LS = "LS"
+        const val KEY_RS = "RS"
+        const val KEY_DPAD = "DPAD"
+        const val KEY_A = "A"
+        const val KEY_B = "B"
+        const val KEY_X = "X"
+        const val KEY_Y = "Y"
+        const val KEY_VIEW = "VIEW"
+        const val KEY_GUIDE = "GUIDE"
+        const val KEY_MENU = "MENU"
+        const val KEY_L3 = "L3"
+        const val KEY_R3 = "R3"
     }
 }

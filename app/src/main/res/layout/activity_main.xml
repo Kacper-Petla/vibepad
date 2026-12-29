@@ -44,8 +44,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/bg_top_button_primary"
             android:minWidth="0dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
             android:text="@string/mode_pad"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
@@ -59,8 +59,8 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
             android:text="@string/mode_mouse"
             android:textAllCaps="false"
             android:textColor="#D5DCE4"
@@ -70,15 +70,31 @@
             android:id="@+id/btnModeKeyboard"
             android:layout_width="wrap_content"
             android:layout_height="30dp"
-            android:layout_marginEnd="10dp"
+            android:layout_marginEnd="8dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
             android:text="@string/mode_keyboard"
             android:textAllCaps="false"
             android:textColor="#D5DCE4"
             android:textSize="11sp" />
+
+        <!-- Pad layout edit button -->
+        <Button
+            android:id="@+id/btnEditLayout"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="5dp"
+            android:background="@drawable/bg_top_button"
+            android:minWidth="0dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="Edytuj"
+            android:textAllCaps="false"
+            android:textColor="#FFCA28"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
         <!-- Connection & settings buttons -->
         <Button
@@ -88,8 +104,8 @@
             android:layout_marginEnd="5dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
-            android:paddingStart="9dp"
-            android:paddingEnd="9dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:text="@string/btn_discoverable"
             android:textAllCaps="false"
             android:textColor="#D5DCE4"
@@ -102,8 +118,8 @@
             android:layout_marginEnd="5dp"
             android:background="@drawable/bg_top_button_primary"
             android:minWidth="0dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
             android:text="@string/btn_connect"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
@@ -117,8 +133,8 @@
             android:layout_marginEnd="5dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
             android:text="Wib: ON"
             android:textAllCaps="false"
             android:textColor="#D5DCE4"
@@ -126,7 +142,7 @@
 
         <Button
             android:id="@+id/btnHelp"
-            android:layout_width="30dp"
+            android:layout_width="28dp"
             android:layout_height="30dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
@@ -134,6 +150,87 @@
             android:text="?"
             android:textColor="#D5DCE4"
             android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Layout Edit Toolbar (visible only in Pad Edit Mode) -->
+    <LinearLayout
+        android:id="@+id/editBar"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:background="#1D2430"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/editSelectionText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Dotknij przycisk, aby go przesunąć lub zmienić rozmiar"
+            android:textColor="#FFCA28"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnScaleDown"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginEnd="5dp"
+            android:background="@drawable/bg_top_button"
+            android:minWidth="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="Rozmiar -"
+            android:textAllCaps="false"
+            android:textColor="#E6EDF3"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btnScaleUp"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_top_button"
+            android:minWidth="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="Rozmiar +"
+            android:textAllCaps="false"
+            android:textColor="#E6EDF3"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btnResetLayout"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_top_button"
+            android:minWidth="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="Resetuj układ"
+            android:textAllCaps="false"
+            android:textColor="#EF9A9A"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btnDoneEdit"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:background="@drawable/bg_top_button_primary"
+            android:minWidth="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="Zapisz"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 

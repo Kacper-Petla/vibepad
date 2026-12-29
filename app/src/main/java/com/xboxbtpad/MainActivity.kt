@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,10 +44,18 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
     private lateinit var btnModePad: Button
     private lateinit var btnModeMouse: Button
     private lateinit var btnModeKeyboard: Button
+    private lateinit var btnEditLayout: Button
     private lateinit var btnConnect: Button
     private lateinit var btnDiscoverable: Button
     private lateinit var btnHaptics: Button
     private lateinit var btnHelp: Button
+
+    private lateinit var editBar: LinearLayout
+    private lateinit var editSelectionText: TextView
+    private lateinit var btnScaleDown: Button
+    private lateinit var btnScaleUp: Button
+    private lateinit var btnResetLayout: Button
+    private lateinit var btnDoneEdit: Button
 
     private var currentMode = InputMode.PAD
     private val prefs by lazy { getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
@@ -88,20 +97,37 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
         btnModePad = findViewById(R.id.btnModePad)
         btnModeMouse = findViewById(R.id.btnModeMouse)
         btnModeKeyboard = findViewById(R.id.btnModeKeyboard)
+        btnEditLayout = findViewById(R.id.btnEditLayout)
         btnConnect = findViewById(R.id.btnConnect)
         btnDiscoverable = findViewById(R.id.btnDiscoverable)
         btnHaptics = findViewById(R.id.btnHaptics)
         btnHelp = findViewById(R.id.btnHelp)
 
+        editBar = findViewById(R.id.editBar)
+        editSelectionText = findViewById(R.id.editSelectionText)
+        btnScaleDown = findViewById(R.id.btnScaleDown)
+        btnScaleUp = findViewById(R.id.btnScaleUp)
+        btnResetLayout = findViewById(R.id.btnResetLayout)
+        btnDoneEdit = findViewById(R.id.btnDoneEdit)
+
         hidManager = BluetoothHidGamepadManager(this, this)
 
         controllerView.hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, true)
+        controllerView.importLayoutJson(prefs.getString(KEY_CUSTOM_LAYOUT, null))
         updateHapticsButton()
 
         // Wire Gamepad mode
         controllerView.onStateChangeListener = object : XboxControllerView.OnStateChangeListener {
             override fun onGamepadStateChanged(state: GamepadState) {
                 hidManager.sendState(state)
+            }
+        }
+
+        controllerView.onEditSelectionChanged = { label ->
+            editSelectionText.text = if (label != null) {
+                "Wybrany: $label — przeciągnij lub zmień rozmiar"
+            } else {
+                "Dotknij przycisk, aby go przesunąć lub zmienić rozmiar"
             }
         }
 
@@ -131,6 +157,26 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
         btnModePad.setOnClickListener { switchMode(InputMode.PAD) }
         btnModeMouse.setOnClickListener { switchMode(InputMode.MOUSE) }
         btnModeKeyboard.setOnClickListener { switchMode(InputMode.KEYBOARD) }
+
+        // Layout edit controls
+        btnEditLayout.setOnClickListener {
+            setEditMode(!controllerView.isEditMode)
+        }
+        btnScaleDown.setOnClickListener {
+            controllerView.adjustSelectedScale(-0.1f)
+        }
+        btnScaleUp.setOnClickListener {
+            controllerView.adjustSelectedScale(0.1f)
+        }
+        btnResetLayout.setOnClickListener {
+            controllerView.resetCustomLayout()
+            prefs.edit().remove(KEY_CUSTOM_LAYOUT).apply()
+            Toast.makeText(this, "Przywrócono domyślny układ pada.", Toast.LENGTH_SHORT).show()
+        }
+        btnDoneEdit.setOnClickListener {
+            setEditMode(false)
+            Toast.makeText(this, "Zapisano układ pada.", Toast.LENGTH_SHORT).show()
+        }
 
         btnConnect.setOnClickListener {
             if (!hasBluetoothPermissions()) {
@@ -176,7 +222,26 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
         }
     }
 
+    private fun setEditMode(enabled: Boolean) {
+        if (!enabled && controllerView.isEditMode) {
+            saveCustomLayout()
+        }
+        controllerView.isEditMode = enabled
+        if (enabled) {
+            hidManager.releaseAll()
+        }
+        editBar.visibility = if (enabled && currentMode == InputMode.PAD) View.VISIBLE else View.GONE
+        btnEditLayout.text = if (enabled) "Gotowe" else "Edytuj"
+    }
+
+    private fun saveCustomLayout() {
+        prefs.edit().putString(KEY_CUSTOM_LAYOUT, controllerView.exportLayoutJson()).apply()
+    }
+
     private fun switchMode(mode: InputMode) {
+        if (controllerView.isEditMode) {
+            setEditMode(false)
+        }
         currentMode = mode
         controllerView.resetAllInputs()
         mouseView.resetAllInputs()
@@ -189,6 +254,7 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
         controllerView.visibility = if (mode == InputMode.PAD) View.VISIBLE else View.GONE
         mouseView.visibility = if (mode == InputMode.MOUSE) View.VISIBLE else View.GONE
         keyboardView.visibility = if (mode == InputMode.KEYBOARD) View.VISIBLE else View.GONE
+        btnEditLayout.visibility = if (mode == InputMode.PAD) View.VISIBLE else View.GONE
 
         styleModeButton(btnModePad, mode == InputMode.PAD)
         styleModeButton(btnModeMouse, mode == InputMode.MOUSE)
@@ -212,6 +278,9 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
 
     override fun onPause() {
         super.onPause()
+        if (controllerView.isEditMode) {
+            saveCustomLayout()
+        }
         controllerView.resetAllInputs()
         mouseView.resetAllInputs()
         keyboardView.resetModifiers()
@@ -369,5 +438,6 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
         private const val PREFS_NAME = "xbox_bt_pad_prefs"
         private const val KEY_LAST_DEVICE = "last_device_address"
         private const val KEY_HAPTICS = "haptics_enabled"
+        private const val KEY_CUSTOM_LAYOUT = "custom_pad_layout_v1"
     }
 }
