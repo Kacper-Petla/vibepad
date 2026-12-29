@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
     private lateinit var mouseView: MouseTouchpadView
     private lateinit var keyboardView: KeyboardPanelView
 
+    private lateinit var topBar: LinearLayout
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
     private lateinit var btnModePad: Button
@@ -49,6 +50,8 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
     private lateinit var btnDiscoverable: Button
     private lateinit var btnHaptics: Button
     private lateinit var btnHelp: Button
+    private lateinit var btnHideBar: Button
+    private lateinit var btnShowBar: Button
 
     private lateinit var editBar: LinearLayout
     private lateinit var editSelectionText: TextView
@@ -92,6 +95,7 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
         controllerView = findViewById(R.id.controllerView)
         mouseView = findViewById(R.id.mouseView)
         keyboardView = findViewById(R.id.keyboardView)
+        topBar = findViewById(R.id.topBar)
         statusDot = findViewById(R.id.statusDot)
         statusText = findViewById(R.id.statusText)
         btnModePad = findViewById(R.id.btnModePad)
@@ -102,6 +106,8 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
         btnDiscoverable = findViewById(R.id.btnDiscoverable)
         btnHaptics = findViewById(R.id.btnHaptics)
         btnHelp = findViewById(R.id.btnHelp)
+        btnHideBar = findViewById(R.id.btnHideBar)
+        btnShowBar = findViewById(R.id.btnShowBar)
 
         editBar = findViewById(R.id.editBar)
         editSelectionText = findViewById(R.id.editSelectionText)
@@ -213,6 +219,13 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
                 .show()
         }
 
+        btnHideBar.setOnClickListener {
+            setTopBarHidden(true)
+        }
+        btnShowBar.setOnClickListener {
+            setTopBarHidden(false)
+        }
+
         switchMode(InputMode.PAD)
 
         if (hasBluetoothPermissions()) {
@@ -222,6 +235,11 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
         }
     }
 
+    private fun setTopBarHidden(hidden: Boolean) {
+        topBar.visibility = if (hidden) View.GONE else View.VISIBLE
+        btnShowBar.visibility = if (hidden && !controllerView.isEditMode) View.VISIBLE else View.GONE
+    }
+
     private fun setEditMode(enabled: Boolean) {
         if (!enabled && controllerView.isEditMode) {
             saveCustomLayout()
@@ -229,6 +247,10 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
         controllerView.isEditMode = enabled
         if (enabled) {
             hidManager.releaseAll()
+            // Automatically hide top bar in edit mode so clip-on triggers on the top edge can be aligned cleanly
+            setTopBarHidden(true)
+        } else {
+            setTopBarHidden(false)
         }
         editBar.visibility = if (enabled && currentMode == InputMode.PAD) View.VISIBLE else View.GONE
         btnEditLayout.text = if (enabled) "Gotowe" else "Edytuj"

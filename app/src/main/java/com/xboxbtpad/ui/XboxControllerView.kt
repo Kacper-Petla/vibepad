@@ -674,8 +674,8 @@ class XboxControllerView @JvmOverloads constructor(
 
             MotionEvent.ACTION_MOVE -> {
                 val key = draggingEditKey ?: return true
-                val newCx = (event.x - dragOffsetX).coerceIn(viewW * 0.04f, viewW * 0.96f)
-                val newCy = (event.y - dragOffsetY).coerceIn(viewH * 0.05f, viewH * 0.95f)
+                val newCx = (event.x - dragOffsetX).coerceIn(viewW * 0.03f, viewW * 0.97f)
+                val newCy = (event.y - dragOffsetY).coerceIn(viewH * 0.025f, viewH * 0.975f)
                 val cur = getTransform(key)
                 customTransforms[key] = ControlTransform(newCx / viewW, newCy / viewH, cur.scale)
                 rebuildGeometry()
