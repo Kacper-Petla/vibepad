@@ -28,14 +28,14 @@ object HidGamepadDescriptor {
         0xA1.toByte(), 0x01.toByte(),       // Collection (Application)
         0x85.toByte(), REPORT_ID_GAMEPAD.toByte(), // Report ID (1)
 
-        // 6 x 16-bit Analog Axes: X, Y (LS), Z, Rz (RS), Rx (LT), Ry (RT)
+        // 6 x 16-bit Analog Axes: X, Y (LS), Z, Rz (LT, RT), Rx, Ry (RS)
         0x05.toByte(), 0x01.toByte(),       //   Usage Page (Generic Desktop Ctrls)
-        0x09.toByte(), 0x30.toByte(),       //   Usage (X)
-        0x09.toByte(), 0x31.toByte(),       //   Usage (Y)
-        0x09.toByte(), 0x32.toByte(),       //   Usage (Z)
-        0x09.toByte(), 0x35.toByte(),       //   Usage (Rz)
-        0x09.toByte(), 0x33.toByte(),       //   Usage (Rx)
-        0x09.toByte(), 0x34.toByte(),       //   Usage (Ry)
+        0x09.toByte(), 0x30.toByte(),       //   Usage (X)  - Left Stick X
+        0x09.toByte(), 0x31.toByte(),       //   Usage (Y)  - Left Stick Y
+        0x09.toByte(), 0x32.toByte(),       //   Usage (Z)  - Left Trigger (LT)
+        0x09.toByte(), 0x35.toByte(),       //   Usage (Rz) - Right Trigger (RT)
+        0x09.toByte(), 0x33.toByte(),       //   Usage (Rx) - Right Stick X
+        0x09.toByte(), 0x34.toByte(),       //   Usage (Ry) - Right Stick Y
         0x15.toByte(), 0x00.toByte(),       //   Logical Minimum (0)
         0x27.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x00.toByte(), 0x00.toByte(), // Logical Max (65535)
         0x75.toByte(), 0x10.toByte(),       //   Report Size (16)
@@ -61,16 +61,16 @@ object HidGamepadDescriptor {
         0x95.toByte(), 0x01.toByte(),       //   Report Count (1)
         0x81.toByte(), 0x03.toByte(),       //   Input (Const,Var,Abs)
 
-        // 11 Buttons + 5-bit padding
+        // 15 Buttons (Xbox Bluetooth HID standard layout) + 1-bit padding
         0x05.toByte(), 0x09.toByte(),       //   Usage Page (Button)
         0x19.toByte(), 0x01.toByte(),       //   Usage Minimum (1)
-        0x29.toByte(), 0x0B.toByte(),       //   Usage Maximum (11)
+        0x29.toByte(), 0x0F.toByte(),       //   Usage Maximum (15)
         0x15.toByte(), 0x00.toByte(),       //   Logical Minimum (0)
         0x25.toByte(), 0x01.toByte(),       //   Logical Maximum (1)
         0x75.toByte(), 0x01.toByte(),       //   Report Size (1)
-        0x95.toByte(), 0x0B.toByte(),       //   Report Count (11)
+        0x95.toByte(), 0x0F.toByte(),       //   Report Count (15)
         0x81.toByte(), 0x02.toByte(),       //   Input (Data,Var,Abs)
-        0x75.toByte(), 0x05.toByte(),       //   Report Size (5)
+        0x75.toByte(), 0x01.toByte(),       //   Report Size (1)
         0x95.toByte(), 0x01.toByte(),       //   Report Count (1)
         0x81.toByte(), 0x03.toByte(),       //   Input (Const,Var,Abs)
         0xC0.toByte(),                      // End Collection (Gamepad)
