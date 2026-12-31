@@ -277,6 +277,7 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
         mouseView.visibility = if (mode == InputMode.MOUSE) View.VISIBLE else View.GONE
         keyboardView.visibility = if (mode == InputMode.KEYBOARD) View.VISIBLE else View.GONE
         btnEditLayout.visibility = if (mode == InputMode.PAD) View.VISIBLE else View.GONE
+        hidManager.setGamepadStreamingEnabled(mode == InputMode.PAD)
 
         styleModeButton(btnModePad, mode == InputMode.PAD)
         styleModeButton(btnModeMouse, mode == InputMode.MOUSE)
@@ -293,6 +294,7 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
     override fun onResume() {
         super.onResume()
         enableImmersiveMode()
+        hidManager.setGamepadStreamingEnabled(currentMode == InputMode.PAD)
         if (hasBluetoothPermissions() && hidManager.adapter?.isEnabled == true) {
             hidManager.start()
         }
@@ -300,6 +302,7 @@ class MainActivity : AppCompatActivity(), BluetoothHidGamepadManager.Listener {
 
     override fun onPause() {
         super.onPause()
+        hidManager.setGamepadStreamingEnabled(false)
         if (controllerView.isEditMode) {
             saveCustomLayout()
         }

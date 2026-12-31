@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
 
 /**
  * Manages the Android [BluetoothHidDevice] profile with a Composite 3-in-1 HID descriptor:
- *  - Report ID 1: Xbox-layout Gamepad
+ *  - Report ID 1: Xbox-layout Gamepad (with 55ms minimum press hold for short taps on Steam Deck / Linux)
  *  - Report ID 2: Relative Mouse + Scroll Wheel
  *  - Report ID 3: Standard 6-Key Rollover Keyboard
  *
@@ -68,21 +68,49 @@ class BluetoothHidGamepadManager(
     private var lastSendTimeMs: Long = 0L
     private var pendingFlushRunnable: Runnable? = null
 
+    // Minimum press hold tracking (prevents ultra-short touchscreen taps from being dropped
+    // by Steam Deck / Linux BlueZ Sniff Mode & 60 Hz polling, with 0ms added press latency).
+    private var latestRawState: GamepadState = GamepadState.NEUTRAL
+    private var prevRawButtonsMask: Int = 0
+    private val buttonPressTimes = LongArray(15)
+    private var prevRawLtPressed: Boolean = false
+    private var ltPressTime: Long = 0L
+    private var prevRawRtPressed: Boolean = false
+    private var rtPressTime: Long = 0L
+    private var lastNonCenterHat: Int = GamepadState.HAT_CENTER
+    private var hatPressTime: Long = 0L
+    private var holdReleaseRunnable: Runnable? = null
+
+    @Volatile
+    private var gamepadStreamingEnabled: Boolean = true
+    private var currentEffectiveReport: ByteArray = GamepadState.NEUTRAL.toHidReport()
+    private var heartbeatRunning: Boolean = false
+
+    private val heartbeatRunnable = object : Runnable {
+        override fun run() {
+            if (!heartbeatRunning) return
+            val hid = hidDevice
+            val host = connectedHost
+            if (hid != null && host != null && currentState == ConnectionState.CONNECTED && gamepadStreamingEnabled) {
+                val reportCopy = currentEffectiveReport
+                hidExecutor.execute {
+                    try {
+                        hid.sendReport(host, HidGamepadDescriptor.REPORT_ID_GAMEPAD, reportCopy)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "heartbeat sendReport failed", e)
+                    }
+                }
+            }
+            mainHandler.postDelayed(this, GAMEPAD_POLL_INTERVAL_MS)
+        }
+    }
+
     private val sdpSettings = BluetoothHidDeviceAppSdpSettings(
         "Xbox BT Pad",
         "Android Bluetooth HID Gamepad, Mouse & Keyboard",
         "XboxBTPad",
         BluetoothHidDevice.SUBCLASS1_COMBO,
         HidGamepadDescriptor.DESCRIPTOR
-    )
-
-    private val outQos = BluetoothHidDeviceAppQosSettings(
-        BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT,
-        800,
-        9,
-        0,
-        11250,
-        BluetoothHidDeviceAppQosSettings.MAX
     )
 
     private val hidCallback = object : BluetoothHidDevice.Callback() {
@@ -109,11 +137,13 @@ class BluetoothHidGamepadManager(
                     connectedHost = device
                     updateState(ConnectionState.CONNECTED, device)
                     releaseAll()
+                    startHeartbeat()
                 }
                 BluetoothProfile.STATE_CONNECTING -> {
                     updateState(ConnectionState.CONNECTING, device)
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
+                    stopHeartbeat()
                     if (connectedHost?.address == device?.address) {
                         connectedHost = null
                     }
@@ -160,7 +190,7 @@ class BluetoothHidGamepadManager(
             if (profile != BluetoothProfile.HID_DEVICE) return
             val hid = proxy as BluetoothHidDevice
             hidDevice = hid
-            val ok = hid.registerApp(sdpSettings, null, outQos, hidExecutor, hidCallback)
+            val ok = hid.registerApp(sdpSettings, null, null, hidExecutor, hidCallback)
             if (!ok) {
                 notifyError("Nie udało się zarejestrować profilu Bluetooth HID na tym urządzeniu.")
                 updateState(ConnectionState.DISCONNECTED, null)
@@ -198,7 +228,9 @@ class BluetoothHidGamepadManager(
     }
 
     fun stop() {
+        stopHeartbeat()
         cancelPendingFlush()
+        clearHoldTracking()
         releaseAll()
         val hid = hidDevice
         if (hid != null) {
@@ -266,16 +298,176 @@ class BluetoothHidGamepadManager(
 
     fun isConnected(): Boolean = currentState == ConnectionState.CONNECTED && connectedHost != null
 
+    fun setGamepadStreamingEnabled(enabled: Boolean) {
+        gamepadStreamingEnabled = enabled
+        if (enabled && isConnected()) {
+            startHeartbeat()
+        } else if (!enabled) {
+            stopHeartbeat()
+        }
+    }
+
+    private fun startHeartbeat() {
+        if (heartbeatRunning) return
+        heartbeatRunning = true
+        mainHandler.postDelayed(heartbeatRunnable, GAMEPAD_POLL_INTERVAL_MS)
+    }
+
+    private fun stopHeartbeat() {
+        heartbeatRunning = false
+        mainHandler.removeCallbacks(heartbeatRunnable)
+    }
+
     fun releaseAll() {
-        sendState(GamepadState.NEUTRAL, force = true)
+        clearHoldTracking()
+        sendGamepadReportInternal(GamepadState.NEUTRAL, force = true)
         sendMouseReport(0, 0, 0, 0)
         sendKeyboardReport(0, 0)
     }
 
     /**
-     * Sends Gamepad HID report (Report ID 1).
+     * Sends Gamepad HID report (Report ID 1) with minimum press hold protection:
+     * presses are sent immediately (0ms delay), while ultra-short releases (< 55ms)
+     * are held until 55ms has elapsed so Steam Deck / Linux never drops quick taps.
      */
     fun sendState(state: GamepadState, force: Boolean = false) {
+        if (force) {
+            clearHoldTracking()
+            latestRawState = state
+            sendGamepadReportInternal(state, force = true)
+            return
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        latestRawState = state
+
+        // Track rising edges for 15 buttons
+        val newlyPressed = state.buttonsMask and prevRawButtonsMask.inv()
+        if (newlyPressed != 0) {
+            for (bit in 0 until 15) {
+                if ((newlyPressed and (1 shl bit)) != 0) {
+                    buttonPressTimes[bit] = now
+                }
+            }
+        }
+        prevRawButtonsMask = state.buttonsMask
+
+        // Track rising edges for triggers
+        val ltNow = state.leftTrigger > 0.5f
+        if (ltNow && !prevRawLtPressed) {
+            ltPressTime = now
+        }
+        prevRawLtPressed = ltNow
+
+        val rtNow = state.rightTrigger > 0.5f
+        if (rtNow && !prevRawRtPressed) {
+            rtPressTime = now
+        }
+        prevRawRtPressed = rtNow
+
+        // Track D-pad active direction press time
+        if (state.dpadHat != GamepadState.HAT_CENTER && state.dpadHat != lastNonCenterHat) {
+            lastNonCenterHat = state.dpadHat
+            hatPressTime = now
+        } else if (state.dpadHat != GamepadState.HAT_CENTER && hatPressTime == 0L) {
+            lastNonCenterHat = state.dpadHat
+            hatPressTime = now
+        }
+
+        evaluateAndSendEffectiveState(now)
+    }
+
+    private fun evaluateAndSendEffectiveState(now: Long) {
+        val raw = latestRawState
+        var effectiveMask = raw.buttonsMask
+        var nextReleaseDelayMs = Long.MAX_VALUE
+
+        for (bit in 0 until 15) {
+            val maskBit = 1 shl bit
+            if ((raw.buttonsMask and maskBit) == 0 && buttonPressTimes[bit] != 0L) {
+                val elapsed = now - buttonPressTimes[bit]
+                if (elapsed < MIN_BUTTON_HOLD_MS) {
+                    effectiveMask = effectiveMask or maskBit
+                    val remaining = MIN_BUTTON_HOLD_MS - elapsed
+                    if (remaining < nextReleaseDelayMs) nextReleaseDelayMs = remaining
+                } else {
+                    buttonPressTimes[bit] = 0L
+                }
+            }
+        }
+
+        var effectiveLt = raw.leftTrigger
+        if (raw.leftTrigger <= 0.5f && ltPressTime != 0L) {
+            val elapsed = now - ltPressTime
+            if (elapsed < MIN_BUTTON_HOLD_MS) {
+                effectiveLt = 1f
+                val remaining = MIN_BUTTON_HOLD_MS - elapsed
+                if (remaining < nextReleaseDelayMs) nextReleaseDelayMs = remaining
+            } else {
+                ltPressTime = 0L
+            }
+        }
+
+        var effectiveRt = raw.rightTrigger
+        if (raw.rightTrigger <= 0.5f && rtPressTime != 0L) {
+            val elapsed = now - rtPressTime
+            if (elapsed < MIN_BUTTON_HOLD_MS) {
+                effectiveRt = 1f
+                val remaining = MIN_BUTTON_HOLD_MS - elapsed
+                if (remaining < nextReleaseDelayMs) nextReleaseDelayMs = remaining
+            } else {
+                rtPressTime = 0L
+            }
+        }
+
+        var effectiveHat = raw.dpadHat
+        if (raw.dpadHat == GamepadState.HAT_CENTER && hatPressTime != 0L && lastNonCenterHat != GamepadState.HAT_CENTER) {
+            val elapsed = now - hatPressTime
+            if (elapsed < MIN_BUTTON_HOLD_MS) {
+                effectiveHat = lastNonCenterHat
+                val remaining = MIN_BUTTON_HOLD_MS - elapsed
+                if (remaining < nextReleaseDelayMs) nextReleaseDelayMs = remaining
+            } else {
+                hatPressTime = 0L
+                lastNonCenterHat = GamepadState.HAT_CENTER
+            }
+        }
+
+        val effectiveState = raw.copy(
+            leftTrigger = effectiveLt,
+            rightTrigger = effectiveRt,
+            dpadHat = effectiveHat,
+            buttonsMask = effectiveMask
+        )
+        sendGamepadReportInternal(effectiveState, force = false)
+
+        // Schedule next hold-expiration check if anything is still held
+        holdReleaseRunnable?.let { mainHandler.removeCallbacks(it) }
+        holdReleaseRunnable = null
+        if (nextReleaseDelayMs != Long.MAX_VALUE) {
+            val r = Runnable {
+                evaluateAndSendEffectiveState(SystemClock.elapsedRealtime())
+            }
+            holdReleaseRunnable = r
+            mainHandler.postDelayed(r, nextReleaseDelayMs.coerceAtLeast(1L))
+        }
+    }
+
+    private fun clearHoldTracking() {
+        holdReleaseRunnable?.let { mainHandler.removeCallbacks(it) }
+        holdReleaseRunnable = null
+        latestRawState = GamepadState.NEUTRAL
+        prevRawButtonsMask = 0
+        buttonPressTimes.fill(0L)
+        prevRawLtPressed = false
+        ltPressTime = 0L
+        prevRawRtPressed = false
+        rtPressTime = 0L
+        lastNonCenterHat = GamepadState.HAT_CENTER
+        hatPressTime = 0L
+    }
+
+    private fun sendGamepadReportInternal(state: GamepadState, force: Boolean) {
         val hid = hidDevice ?: return
         val host = connectedHost ?: return
 
@@ -284,7 +476,11 @@ class BluetoothHidGamepadManager(
             return
         }
 
-        val buttonsAndHat = (state.buttonsMask.toLong() shl 8) or (state.dpadHat.toLong() and 0xFFL)
+        val buttonsAndHat =
+            (state.buttonsMask.toLong() shl 12) or
+            (state.dpadHat.toLong() and 0x0FL) or
+            (if (state.leftTrigger > 0.5f) (1L shl 8) else 0L) or
+            (if (state.rightTrigger > 0.5f) (1L shl 9) else 0L)
         val digitalChanged = buttonsAndHat != lastButtonsAndHat
         val now = SystemClock.elapsedRealtime()
         val elapsed = now - lastSendTimeMs
@@ -341,7 +537,7 @@ class BluetoothHidGamepadManager(
         sendMouseReport(buttonBit, 0, 0, 0)
         mainHandler.postDelayed({
             sendMouseReport(0, 0, 0, 0)
-        }, 30L)
+        }, 35L)
     }
 
     /**
@@ -387,7 +583,7 @@ class BluetoothHidGamepadManager(
         hidExecutor.execute {
             try {
                 hid.sendReport(host, HidGamepadDescriptor.REPORT_ID_KEYBOARD, downReport)
-                Thread.sleep(16L)
+                Thread.sleep(24L)
                 hid.sendReport(host, HidGamepadDescriptor.REPORT_ID_KEYBOARD, upReport)
                 Thread.sleep(10L)
             } catch (e: Exception) {
@@ -414,6 +610,7 @@ class BluetoothHidGamepadManager(
         timestampMs: Long
     ) {
         lastSentGamepadReport = report
+        currentEffectiveReport = report
         lastButtonsAndHat = buttonsAndHat
         lastSendTimeMs = timestampMs
         hidExecutor.execute {
@@ -441,6 +638,8 @@ class BluetoothHidGamepadManager(
 
     companion object {
         private const val TAG = "XboxBTPadHID"
-        private const val MIN_ANALOG_INTERVAL_MS = 10L // ~100 Hz
+        private const val MIN_ANALOG_INTERVAL_MS = 10L  // ~100 Hz on active analog movement
+        private const val MIN_BUTTON_HOLD_MS = 55L      // Minimum digital press pulse
+        private const val GAMEPAD_POLL_INTERVAL_MS = 16L // 60 Hz continuous keep-awake stream like real controllers
     }
 }
