@@ -1,18 +1,73 @@
 <resources>
-    <string name="app_name">Xbox BT Pad</string>
-    <string name="status_disconnected">Rozłączony</string>
-    <string name="status_registering">Inicjalizacja Bluetooth HID…</string>
-    <string name="status_ready">Gotowy do połączenia</string>
-    <string name="status_connecting">Łączenie z %1$s…</string>
-    <string name="status_connected">Połączono: %1$s</string>
-    <string name="btn_connect">Połącz z PC</string>
-    <string name="btn_disconnect">Rozłącz</string>
-    <string name="btn_discoverable">Paruj</string>
-    <string name="mode_pad">Pad</string>
-    <string name="mode_mouse">Mysz</string>
-    <string name="mode_keyboard">Klawiatura</string>
-    <string name="dialog_select_pc">Wybierz komputer (sparowane urządzenia)</string>
-    <string name="dialog_no_paired">Brak sparowanych urządzeń. Kliknij „Paruj” i dodaj telefon w ustawieniach Bluetooth na komputerze.</string>
-    <string name="dialog_help_title">Jak połączyć z komputerem (3w1: Pad + Mysz + Klawiatura)?</string>
-    <string name="dialog_help_message">1. Jeśli telefon był wcześniej sparowany z komputerem (np. z inną aplikacją Bluetooth), najpierw USUŃ telefon w ustawieniach Bluetooth na Windows i zapomnij PC na telefonie.\n2. Otwórz tę aplikację i poczekaj na status „Gotowy do połączenia”.\n3. Kliknij „Paruj”, a następnie dodaj telefon w ustawieniach Bluetooth na komputerze.\n4. Kliknij „Połącz z PC” i wybierz komputer.\n\nPo jednym sparowaniu Windows wykryje jednocześnie Pada, Myszkę i Klawiaturę — przełączaj tryby przyciskami Pad / Mysz / Klawiatura na górnym pasku!</string>
+    <string name="app_name">Bluetooth Controller +</string>
+    <string name="status_disconnected">Disconnected</string>
+    <string name="status_registering">Initializing Bluetooth HID…</string>
+    <string name="status_ready">Ready to connect</string>
+    <string name="status_connecting">Connecting to %1$s…</string>
+    <string name="status_connected">Connected: %1$s</string>
+
+    <string name="btn_connect">Connect</string>
+    <string name="btn_disconnect">Disconnect</string>
+    <string name="btn_discoverable">Pair</string>
+    <string name="btn_edit">Edit</string>
+    <string name="btn_done">Done</string>
+    <string name="btn_hide">Hide</string>
+    <string name="btn_show_menu">▼ Menu</string>
+    <string name="btn_back">← Back</string>
+    <string name="btn_vib_on">Vib: ON</string>
+    <string name="btn_vib_off">Vib: OFF</string>
+
+    <string name="mode_pad">Gamepad</string>
+    <string name="mode_mouse">Mouse</string>
+    <string name="mode_keyboard">Keyboard</string>
+    <string name="mode_mouse_kb">Mouse + Keyboard</string>
+
+    <string name="edit_hint">Tap a button to drag or resize it</string>
+    <string name="edit_selected">Selected: %1$s — drag or resize</string>
+    <string name="edit_banner">EDIT MODE: drag any control • use Size - / + below</string>
+    <string name="btn_size_down">Size -</string>
+    <string name="btn_size_up">Size +</string>
+    <string name="btn_reset_layout">Reset</string>
+    <string name="btn_save">Save</string>
+    <string name="toast_layout_reset">Default gamepad layout restored.</string>
+    <string name="toast_layout_saved">Gamepad layout saved.</string>
+
+    <string name="mouse_hint">Touchpad:  •  1 finger: move / click = LMB  •  2 fingers: scroll / click = RMB</string>
+    <string name="mouse_hint_compact">Touchpad:\n1 finger: move / click = LMB\n2 fingers: scroll / click = RMB</string>
+    <string name="mouse_lmb">LMB</string>
+    <string name="mouse_mmb">MMB</string>
+    <string name="mouse_rmb">RMB</string>
+
+    <string name="kb_copy">Copy</string>
+    <string name="kb_paste">Paste</string>
+    <string name="kb_undo">Undo</string>
+    <string name="kb_desktop">Desktop</string>
+    <string name="kb_space">Space</string>
+    <string name="kb_system">⌨ System</string>
+
+    <string name="dialog_select_pc">Select PC (paired devices)</string>
+    <string name="dialog_no_paired">No paired devices found. Tap "Pair" and add this phone in your PC Bluetooth settings (Windows / Linux).</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_ok">OK</string>
+    <string name="unknown_device">Unknown device</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_pl">Polski</string>
+    <string name="settings_open_guide">Connection Guide</string>
+
+    <string name="guide_title">How to Connect (PC: Windows / Linux)</string>
+    <string name="guide_step1_title">1. Clear Old Pairing (if needed)</string>
+    <string name="guide_step1_desc">If this phone was previously paired with your PC (Windows / Linux), remove/forget it in Bluetooth settings on both devices first so your PC loads the 3-in-1 controller profile.</string>
+    <string name="guide_step2_title">2. Tap "Pair" on the Top Bar</string>
+    <string name="guide_step2_desc">Wait until the status dot turns blue ("Ready to connect"), then tap the "Pair" button. On your PC (Windows / Linux), open Bluetooth settings and add this phone.</string>
+    <string name="guide_step3_title">3. Tap "Connect" &amp; Choose Your PC</string>
+    <string name="guide_step3_desc">Tap the green "Connect" button and select your PC from the list. No PC software or drivers are needed! Switch modes anytime using the Pad, Mouse, and Keyboard icons.</string>
+    <string name="guide_tips_title">Tips</string>
+    <string name="guide_tips_desc">• In Gamepad mode, tap "Edit" to move/resize buttons and "Hide" to clear the top edge for clip-on physical triggers.\n• In Mouse or Keyboard mode, tap the Mouse+Keyboard icon for vertical split mode.</string>
+
+    <string name="err_bt_permissions">Bluetooth permissions are required to connect to your PC.</string>
+    <string name="err_no_bt">This device does not support Bluetooth.</string>
+    <string name="err_hid_register">Could not register Bluetooth HID profile. Close any other Bluetooth remote app and try again.</string>
 </resources>

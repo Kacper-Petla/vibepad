@@ -10,7 +10,7 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
-import kotlin.math.abs
+import com.xboxbtpad.R
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
  *  - 1-finger tap: Left Click
  *  - 2-finger tap: Right Click
  *  - 2-finger vertical drag: Scroll Wheel
- *  - Bottom LPM / ŚPM / PPM buttons (supports holding LPM while dragging with another finger)
+ *  - Optional bottom LPM / ŚPM / PPM buttons (hidden when [touchpadOnly] is true)
  */
 class MouseTouchpadView @JvmOverloads constructor(
     context: Context,
@@ -35,14 +35,22 @@ class MouseTouchpadView @JvmOverloads constructor(
 
     var listener: Listener? = null
 
+    var touchpadOnly: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                recomputeRects(width, height)
+                invalidate()
+            }
+        }
+
     private val padRect = RectF()
     private val leftBtnRect = RectF()
     private val midBtnRect = RectF()
     private val rightBtnRect = RectF()
 
-    // Active pointer tracking
-    private val buttonPointers = mutableMapOf<Int, Int>() // pointerId -> buttonBit (1, 2, 4)
-    private val padPointers = mutableMapOf<Int, Pair<Float, Float>>() // pointerId -> last (x, y)
+    private val buttonPointers = mutableMapOf<Int, Int>()
+    private val padPointers = mutableMapOf<Int, Pair<Float, Float>>()
 
     private var activeButtonsMask = 0
     private var padDownTimeMs = 0L
@@ -86,12 +94,22 @@ class MouseTouchpadView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (w <= 0 || h <= 0) return
+        recomputeRects(w, h)
+    }
 
-        val margin = 16f
+    private fun recomputeRects(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        val margin = 14f
+        if (touchpadOnly) {
+            padRect.set(margin, margin, w - margin, h - margin)
+            leftBtnRect.setEmpty()
+            midBtnRect.setEmpty()
+            rightBtnRect.setEmpty()
+            return
+        }
+
         val gap = 12f
         val btnHeight = (h * 0.21f).coerceIn(72f, 120f)
-
         padRect.set(margin, margin, w - margin, h - btnHeight - margin - gap)
 
         val btnTop = padRect.bottom + gap
@@ -109,29 +127,30 @@ class MouseTouchpadView @JvmOverloads constructor(
         super.onDraw(canvas)
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // Touchpad surface
-        canvas.drawRoundRect(padRect, 28f, 28f, padFillPaint)
+        canvas.drawRoundRect(padRect, 26f, 26f, padFillPaint)
         strokePaint.color = if (padPointers.isNotEmpty()) Color.parseColor("#107C10") else Color.parseColor("#2B3442")
-        canvas.drawRoundRect(padRect, 28f, 28f, strokePaint)
+        canvas.drawRoundRect(padRect, 26f, 26f, strokePaint)
 
-        // Subtle center hints
-        hintPaint.textSize = 32f
-        canvas.drawText(
-            "Touchpad — 1 palec: kursor / klik   •   2 palce: scroll / prawy klik",
-            padRect.centerX(),
-            padRect.centerY(),
-            hintPaint
+        hintPaint.textSize = if (touchpadOnly) 28f else 30f
+        val hintText = context.getString(
+            if (touchpadOnly) R.string.mouse_hint_compact else R.string.mouse_hint
         )
+        val lines = hintText.split("\n")
+        val lineHeight = hintPaint.textSize * 1.4f
+        val startY = padRect.centerY() - ((lines.size - 1) * lineHeight) / 2f
+        for (i in lines.indices) {
+            canvas.drawText(lines[i], padRect.centerX(), startY + i * lineHeight, hintPaint)
+        }
 
-        // Subtle touch feedback circle
         if (padPointers.isNotEmpty() && lastTouchX >= 0f && lastTouchY >= 0f) {
             canvas.drawCircle(lastTouchX, lastTouchY, 44f, touchGlowPaint)
         }
 
-        // Bottom mouse buttons
-        drawMouseButton(canvas, leftBtnRect, "LPM (Lewy)", (activeButtonsMask and BTN_LEFT) != 0)
-        drawMouseButton(canvas, midBtnRect, "ŚPM", (activeButtonsMask and BTN_MIDDLE) != 0)
-        drawMouseButton(canvas, rightBtnRect, "PPM (Prawy)", (activeButtonsMask and BTN_RIGHT) != 0)
+        if (!touchpadOnly) {
+            drawMouseButton(canvas, leftBtnRect, context.getString(R.string.mouse_lmb), (activeButtonsMask and BTN_LEFT) != 0)
+            drawMouseButton(canvas, midBtnRect, context.getString(R.string.mouse_mmb), (activeButtonsMask and BTN_MIDDLE) != 0)
+            drawMouseButton(canvas, rightBtnRect, context.getString(R.string.mouse_rmb), (activeButtonsMask and BTN_RIGHT) != 0)
+        }
     }
 
     private fun drawMouseButton(canvas: Canvas, rect: RectF, label: String, pressed: Boolean) {
@@ -155,7 +174,7 @@ class MouseTouchpadView @JvmOverloads constructor(
                 val x = event.getX(idx)
                 val y = event.getY(idx)
 
-                val btnBit = hitTestButton(x, y)
+                val btnBit = if (touchpadOnly) 0 else hitTestButton(x, y)
                 if (btnBit != 0) {
                     buttonPointers[pid] = btnBit
                     updateButtonsMaskAndSend()
@@ -188,10 +207,8 @@ class MouseTouchpadView @JvmOverloads constructor(
                     val prev = padPointers[pid] ?: continue
                     val nx = event.getX(i)
                     val ny = event.getY(i)
-                    val dx = nx - prev.first
-                    val dy = ny - prev.second
-                    sumDx += dx
-                    sumDy += dy
+                    sumDx += nx - prev.first
+                    sumDy += ny - prev.second
                     movedPadCount++
                     padPointers[pid] = nx to ny
                     lastTouchX = nx
@@ -204,16 +221,13 @@ class MouseTouchpadView @JvmOverloads constructor(
                     padTotalDistance += hypot(avgDx.toDouble(), avgDy.toDouble()).toFloat()
 
                     if (padPointers.size >= 2) {
-                        // Two-finger vertical scroll
                         accumScroll += avgDy * SCROLL_SENSITIVITY
                         val wheelSteps = accumScroll.toInt()
                         if (wheelSteps != 0) {
                             accumScroll -= wheelSteps
-                            // Invert or natural? Standard Windows scroll: dragging down scrolls down (-wheel)
                             listener?.onMouseMove(activeButtonsMask, 0, 0, -wheelSteps)
                         }
                     } else {
-                        // Single-finger cursor move with gentle acceleration
                         val speed = hypot(avgDx.toDouble(), avgDy.toDouble()).toFloat()
                         val gain = BASE_SENSITIVITY * (1f + (speed / 28f).coerceAtMost(1.8f))
                         accumX += avgDx * gain

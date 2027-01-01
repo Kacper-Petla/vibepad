@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="20dp"
+    android:viewportWidth="40"
+    android:viewportHeight="24">
+    <!-- Mouse on left -->
+    <path
+        android:fillColor="#81C784"
+        android:pathData="M7,3C4.2,3 2,5.2 2,8v8c0,2.8 2.2,5 5,5s5,-2.2 5,-5V8C12,5.2 9.8,3 7,3zM6.2,6h1.6v4H6.2V6z" />
+    <!-- Plus sign in center with generous spacing -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M15,11.1h2.2V8.9h1.8v2.2h2.2v1.8H19v2.2h-1.8v-2.2H15z" />
+    <!-- Keyboard on right -->
+    <path
+        android:fillColor="#81C784"
+        android:pathData="M25,5h12a2,2 0,0 1,2 2v10a2,2 0,0 1,-2 2H25a2,2 0,0 1,-2 -2V7a2,2 0,0 1,2 -2zM25.5,8v2.2h2.2V8H25.5zM29.2,8v2.2h2.2V8H29.2zM32.9,8v2.2h2.2V8H32.9zM26.5,13v2.2h9V13H26.5z" />
+</vector>

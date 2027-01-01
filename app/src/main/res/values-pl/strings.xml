@@ -1,0 +1,73 @@
+<resources>
+    <string name="app_name">Bluetooth Controller +</string>
+    <string name="status_disconnected">Rozłączony</string>
+    <string name="status_registering">Inicjalizacja Bluetooth HID…</string>
+    <string name="status_ready">Gotowy do połączenia</string>
+    <string name="status_connecting">Łączenie z %1$s…</string>
+    <string name="status_connected">Połączono: %1$s</string>
+
+    <string name="btn_connect">Połącz</string>
+    <string name="btn_disconnect">Rozłącz</string>
+    <string name="btn_discoverable">Paruj</string>
+    <string name="btn_edit">Edytuj</string>
+    <string name="btn_done">Gotowe</string>
+    <string name="btn_hide">Ukryj</string>
+    <string name="btn_show_menu">▼ Menu</string>
+    <string name="btn_back">← Powrót</string>
+    <string name="btn_vib_on">Wib: ON</string>
+    <string name="btn_vib_off">Wib: OFF</string>
+
+    <string name="mode_pad">Pad</string>
+    <string name="mode_mouse">Mysz</string>
+    <string name="mode_keyboard">Klawiatura</string>
+    <string name="mode_mouse_kb">Mysz + Klawiatura</string>
+
+    <string name="edit_hint">Dotknij przycisk, aby go przesunąć lub zmienić rozmiar</string>
+    <string name="edit_selected">Wybrany: %1$s — przeciągnij lub zmień rozmiar</string>
+    <string name="edit_banner">TRYB EDYCJI: przeciągnij dowolny przycisk • użyj Rozmiar - / + na dole</string>
+    <string name="btn_size_down">Rozmiar -</string>
+    <string name="btn_size_up">Rozmiar +</string>
+    <string name="btn_reset_layout">Resetuj</string>
+    <string name="btn_save">Zapisz</string>
+    <string name="toast_layout_reset">Przywrócono domyślny układ pada.</string>
+    <string name="toast_layout_saved">Zapisano układ pada.</string>
+
+    <string name="mouse_hint">Touchpad:  •  1 palec: kursor / klik = LPM  •  2 palce: scroll / klik = PPM</string>
+    <string name="mouse_hint_compact">Touchpad:\n1 palec: kursor / klik = LPM\n2 palce: scroll / klik = PPM</string>
+    <string name="mouse_lmb">LPM</string>
+    <string name="mouse_mmb">ŚPM</string>
+    <string name="mouse_rmb">PPM</string>
+
+    <string name="kb_copy">Kopiuj</string>
+    <string name="kb_paste">Wklej</string>
+    <string name="kb_undo">Cofnij</string>
+    <string name="kb_desktop">Pulpit</string>
+    <string name="kb_space">Spacja</string>
+    <string name="kb_system">⌨ Systemowa</string>
+
+    <string name="dialog_select_pc">Wybierz komputer (sparowane urządzenia)</string>
+    <string name="dialog_no_paired">Brak sparowanych urządzeń. Kliknij „Paruj” i dodaj telefon w ustawieniach Bluetooth na komputerze (Windows / Linux).</string>
+    <string name="dialog_cancel">Anuluj</string>
+    <string name="dialog_ok">OK</string>
+    <string name="unknown_device">Nieznane urządzenie</string>
+
+    <string name="settings_title">Ustawienia</string>
+    <string name="settings_language">Język</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_pl">Polski</string>
+    <string name="settings_open_guide">Instrukcja łączenia</string>
+
+    <string name="guide_title">Jak połączyć? (PC: Windows / Linux)</string>
+    <string name="guide_step1_title">1. Usuń stare parowanie (jeśli było)</string>
+    <string name="guide_step1_desc">Jeśli telefon był wcześniej sparowany z komputerem (Windows / Linux), najpierw usuń urządzenie w ustawieniach Bluetooth po obu stronach, aby system pobrał profil 3w1.</string>
+    <string name="guide_step2_title">2. Kliknij „Paruj” na górnym pasku</string>
+    <string name="guide_step2_desc">Poczekaj, aż kropka statusu zaświeci się na niebiesko („Gotowy do połączenia”) i kliknij przycisk „Paruj”. Następnie na komputerze (Windows / Linux) dodaj telefon w ustawieniach Bluetooth.</string>
+    <string name="guide_step3_title">3. Kliknij „Połącz” i wybierz swój PC</string>
+    <string name="guide_step3_desc">Kliknij zielony przycisk „Połącz” i wybierz komputer z listy. Nie trzeba instalować żadnego programu na PC! Przełączaj tryby ikonami Pada, Myszy i Klawiatury.</string>
+    <string name="guide_tips_title">Wskazówki</string>
+    <string name="guide_tips_desc">• W trybie Pada kliknij „Edytuj”, aby dopasować przyciski, oraz „Ukryj”, aby zwolnić górną krawędź pod fizyczne nakładki/triggery.\n• W trybie Myszy lub Klawiatury kliknij ikonę Mysz+Klawiatura, aby uruchomić pionowy tryb dzielony.</string>
+
+    <string name="err_bt_permissions">Wymagane są uprawnienia Bluetooth, aby połączyć telefon z komputerem.</string>
+    <string name="err_no_bt">Brak modułu Bluetooth na tym telefonie.</string>
+    <string name="err_hid_register">Nie udało się zarejestrować profilu Bluetooth HID. Zamknij inne aplikacje pilota Bluetooth i spróbuj ponownie.</string>
+</resources>

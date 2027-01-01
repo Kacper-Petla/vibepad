@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import com.xboxbtpad.R
 import java.util.concurrent.Executors
 
 /**
@@ -106,9 +107,9 @@ class BluetoothHidGamepadManager(
     }
 
     private val sdpSettings = BluetoothHidDeviceAppSdpSettings(
-        "Xbox BT Pad",
+        "Bluetooth Controller +",
         "Android Bluetooth HID Gamepad, Mouse & Keyboard",
-        "XboxBTPad",
+        "BluetoothControllerPlus",
         BluetoothHidDevice.SUBCLASS1_COMBO,
         HidGamepadDescriptor.DESCRIPTOR
     )
@@ -190,11 +191,7 @@ class BluetoothHidGamepadManager(
             if (profile != BluetoothProfile.HID_DEVICE) return
             val hid = proxy as BluetoothHidDevice
             hidDevice = hid
-            val ok = hid.registerApp(sdpSettings, null, null, hidExecutor, hidCallback)
-            if (!ok) {
-                notifyError("Nie udało się zarejestrować profilu Bluetooth HID na tym urządzeniu.")
-                updateState(ConnectionState.DISCONNECTED, null)
-            }
+            registerHidAppWithRetry(hid, retriesLeft = 2)
         }
 
         override fun onServiceDisconnected(profile: Int) {
@@ -203,6 +200,28 @@ class BluetoothHidGamepadManager(
             connectedHost = null
             isAppRegistered = false
             updateState(ConnectionState.DISCONNECTED, null)
+        }
+    }
+
+    private fun registerHidAppWithRetry(hid: BluetoothHidDevice, retriesLeft: Int) {
+        val ok = try {
+            hid.registerApp(sdpSettings, null, null, hidExecutor, hidCallback)
+        } catch (e: Exception) {
+            Log.w(TAG, "registerApp exception", e)
+            false
+        }
+        if (!ok) {
+            if (retriesLeft > 0) {
+                mainHandler.postDelayed({
+                    val current = hidDevice
+                    if (current != null && !isAppRegistered) {
+                        registerHidAppWithRetry(current, retriesLeft - 1)
+                    }
+                }, 450L)
+            } else {
+                notifyError(context.getString(R.string.err_hid_register))
+                updateState(ConnectionState.DISCONNECTED, null)
+            }
         }
     }
 

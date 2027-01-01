@@ -5,7 +5,10 @@
     android:background="#0F1216"
     android:orientation="vertical">
 
-    <!-- Compact top connection & mode bar (hideable for clip-on physical triggers) -->
+    <!--
+      Top menu bar (from right to left):
+      ⚙ (Settings) | ? (Guide) | Vib | Connect | Pair | KB | Mouse | Pad | [Context: Edit+Hide OR Mouse+KB]
+    -->
     <LinearLayout
         android:id="@+id/topBar"
         android:layout_width="match_parent"
@@ -13,95 +16,115 @@
         android:background="#151A22"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp">
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
 
         <View
             android:id="@+id/statusDot"
-            android:layout_width="10dp"
-            android:layout_height="10dp"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
             android:background="@drawable/bg_status_dot" />
 
         <TextView
             android:id="@+id/statusText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="7dp"
+            android:layout_marginStart="6dp"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/status_disconnected"
             android:textColor="#E6EDF3"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <!-- Mode switcher: Pad | Mysz | Klawiatura -->
-        <Button
-            android:id="@+id/btnModePad"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/bg_top_button_primary"
-            android:minWidth="0dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="@string/mode_pad"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
             android:textSize="11sp"
             android:textStyle="bold" />
 
+        <!-- Contextual buttons (Pad mode: Hide + Edit) -->
         <Button
-            android:id="@+id/btnModeMouse"
+            android:id="@+id/btnHideBar"
             android:layout_width="wrap_content"
             android:layout_height="30dp"
             android:layout_marginEnd="4dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="@string/mode_mouse"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:text="@string/btn_hide"
             android:textAllCaps="false"
-            android:textColor="#D5DCE4"
-            android:textSize="11sp" />
+            android:textColor="#90CAF9"
+            android:textSize="10sp"
+            android:textStyle="bold" />
 
         <Button
-            android:id="@+id/btnModeKeyboard"
+            android:id="@+id/btnEditLayout"
             android:layout_width="wrap_content"
             android:layout_height="30dp"
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="@string/mode_keyboard"
-            android:textAllCaps="false"
-            android:textColor="#D5DCE4"
-            android:textSize="11sp" />
-
-        <!-- Pad layout edit button -->
-        <Button
-            android:id="@+id/btnEditLayout"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/bg_top_button"
-            android:minWidth="0dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="Edytuj"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:text="@string/btn_edit"
             android:textAllCaps="false"
             android:textColor="#FFCA28"
-            android:textSize="11sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
-        <!-- Connection & settings buttons -->
+        <!-- Contextual icon button (Mouse / Keyboard mode: Portrait Mouse+KB combo) -->
+        <ImageButton
+            android:id="@+id/btnPortraitCombo"
+            android:layout_width="54dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_top_button"
+            android:contentDescription="@string/mode_mouse_kb"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_mode_mouse_kb"
+            android:visibility="gone" />
+
+        <!-- Fixed right-side buttons (left-to-right = Pad, Mouse, KB, Pair, Connect, Vib, ?, ⚙) -->
+        <ImageButton
+            android:id="@+id/btnModePad"
+            android:layout_width="34dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/bg_top_button_primary"
+            android:contentDescription="@string/mode_pad"
+            android:padding="5dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_mode_pad" />
+
+        <ImageButton
+            android:id="@+id/btnModeMouse"
+            android:layout_width="34dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/bg_top_button"
+            android:contentDescription="@string/mode_mouse"
+            android:padding="5dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_mode_mouse" />
+
+        <ImageButton
+            android:id="@+id/btnModeKeyboard"
+            android:layout_width="34dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_top_button"
+            android:contentDescription="@string/mode_keyboard"
+            android:padding="5dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_mode_keyboard" />
+
         <Button
             android:id="@+id/btnDiscoverable"
             android:layout_width="wrap_content"
             android:layout_height="30dp"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="4dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
             android:paddingStart="8dp"
@@ -109,13 +132,13 @@
             android:text="@string/btn_discoverable"
             android:textAllCaps="false"
             android:textColor="#D5DCE4"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
 
         <Button
             android:id="@+id/btnConnect"
             android:layout_width="wrap_content"
             android:layout_height="30dp"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="4dp"
             android:background="@drawable/bg_top_button_primary"
             android:minWidth="0dp"
             android:paddingStart="8dp"
@@ -123,28 +146,28 @@
             android:text="@string/btn_connect"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
-            android:textSize="11sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <Button
             android:id="@+id/btnHaptics"
             android:layout_width="wrap_content"
             android:layout_height="30dp"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="4dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
             android:paddingStart="7dp"
             android:paddingEnd="7dp"
-            android:text="Wib: ON"
+            android:text="@string/btn_vib_on"
             android:textAllCaps="false"
             android:textColor="#D5DCE4"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
 
         <Button
             android:id="@+id/btnHelp"
             android:layout_width="28dp"
             android:layout_height="30dp"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="4dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
             android:padding="0dp"
@@ -154,16 +177,15 @@
             android:textStyle="bold" />
 
         <Button
-            android:id="@+id/btnHideBar"
+            android:id="@+id/btnSettings"
             android:layout_width="28dp"
             android:layout_height="30dp"
             android:background="@drawable/bg_top_button"
             android:minWidth="0dp"
             android:padding="0dp"
-            android:text="▲"
-            android:textColor="#90CAF9"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:text="⚙"
+            android:textColor="#D5DCE4"
+            android:textSize="13sp" />
     </LinearLayout>
 
     <!-- Mode content container -->
@@ -190,7 +212,13 @@
             android:layout_height="match_parent"
             android:visibility="gone" />
 
-        <!-- Unobtrusive bottom-center pill to restore hidden menu bar -->
+        <com.xboxbtpad.ui.PortraitMouseKeyboardView
+            android:id="@+id/portraitComboView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <!-- Unobtrusive bottom-center pill to restore hidden menu bar (Pad mode only) -->
         <Button
             android:id="@+id/btnShowBar"
             android:layout_width="wrap_content"
@@ -203,7 +231,7 @@
             android:minHeight="0dp"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:text="▼ Menu"
+            android:text="@string/btn_show_menu"
             android:textAllCaps="false"
             android:textColor="#CFD8DC"
             android:textSize="10sp"
@@ -229,7 +257,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Dotknij przycisk, aby go przesunąć lub zmienić rozmiar"
+            android:text="@string/edit_hint"
             android:textColor="#FFCA28"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -243,7 +271,7 @@
             android:minWidth="0dp"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
-            android:text="Rozmiar -"
+            android:text="@string/btn_size_down"
             android:textAllCaps="false"
             android:textColor="#E6EDF3"
             android:textSize="11sp" />
@@ -257,7 +285,7 @@
             android:minWidth="0dp"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
-            android:text="Rozmiar +"
+            android:text="@string/btn_size_up"
             android:textAllCaps="false"
             android:textColor="#E6EDF3"
             android:textSize="11sp" />
@@ -271,7 +299,7 @@
             android:minWidth="0dp"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
-            android:text="Resetuj układ"
+            android:text="@string/btn_reset_layout"
             android:textAllCaps="false"
             android:textColor="#EF9A9A"
             android:textSize="11sp" />
@@ -284,7 +312,7 @@
             android:minWidth="0dp"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:text="Zapisz"
+            android:text="@string/btn_save"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="11sp"

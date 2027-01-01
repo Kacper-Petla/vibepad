@@ -16,6 +16,7 @@ import android.os.VibratorManager
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import com.xboxbtpad.R
 import com.xboxbtpad.hid.GamepadState
 import org.json.JSONObject
 import kotlin.math.atan2
@@ -207,26 +208,28 @@ class XboxControllerView @JvmOverloads constructor(
 
     private fun initDefaultTransforms() {
         defaultTransforms.clear()
-        defaultTransforms[KEY_LT] = ControlTransform(0.145f, 0.11f, 1f)
-        defaultTransforms[KEY_LB] = ControlTransform(0.145f, 0.255f, 1f)
-        defaultTransforms[KEY_RT] = ControlTransform(0.855f, 0.11f, 1f)
-        defaultTransforms[KEY_RB] = ControlTransform(0.855f, 0.255f, 1f)
+        defaultTransforms[KEY_LT] = ControlTransform(0.145f, 0.095f, 1f)
+        defaultTransforms[KEY_LB] = ControlTransform(0.145f, 0.235f, 1f)
+        defaultTransforms[KEY_RT] = ControlTransform(0.855f, 0.095f, 1f)
+        defaultTransforms[KEY_RB] = ControlTransform(0.855f, 0.235f, 1f)
 
         defaultTransforms[KEY_LS] = ControlTransform(0.165f, 0.56f, 1f)
-        defaultTransforms[KEY_DPAD] = ControlTransform(0.355f, 0.72f, 1f)
-        defaultTransforms[KEY_RS] = ControlTransform(0.645f, 0.72f, 1f)
+        defaultTransforms[KEY_DPAD] = ControlTransform(0.355f, 0.73f, 1f)
+        // Right stick shifted noticeably left for comfortable spacing from A/X
+        defaultTransforms[KEY_RS] = ControlTransform(0.595f, 0.73f, 1f)
 
-        defaultTransforms[KEY_A] = ControlTransform(0.835f, 0.725f, 1f)
-        defaultTransforms[KEY_B] = ControlTransform(0.918f, 0.56f, 1f)
-        defaultTransforms[KEY_X] = ControlTransform(0.752f, 0.56f, 1f)
-        defaultTransforms[KEY_Y] = ControlTransform(0.835f, 0.395f, 1f)
+        // Y & A closer to vertical center so Y has generous clearance below RB
+        defaultTransforms[KEY_A] = ControlTransform(0.835f, 0.715f, 1f)
+        defaultTransforms[KEY_B] = ControlTransform(0.912f, 0.575f, 1f)
+        defaultTransforms[KEY_X] = ControlTransform(0.758f, 0.575f, 1f)
+        defaultTransforms[KEY_Y] = ControlTransform(0.835f, 0.435f, 1f)
 
         defaultTransforms[KEY_VIEW] = ControlTransform(0.415f, 0.34f, 1f)
         defaultTransforms[KEY_GUIDE] = ControlTransform(0.50f, 0.305f, 1f)
         defaultTransforms[KEY_MENU] = ControlTransform(0.585f, 0.34f, 1f)
 
-        defaultTransforms[KEY_L3] = ControlTransform(0.165f, 0.89f, 1f)
-        defaultTransforms[KEY_R3] = ControlTransform(0.835f, 0.89f, 1f)
+        defaultTransforms[KEY_L3] = ControlTransform(0.165f, 0.90f, 1f)
+        defaultTransforms[KEY_R3] = ControlTransform(0.835f, 0.90f, 1f)
     }
 
     private fun getTransform(key: String): ControlTransform {
@@ -473,7 +476,7 @@ class XboxControllerView @JvmOverloads constructor(
 
         if (isEditMode) {
             canvas.drawText(
-                "TRYB EDYCJI — przeciągnij dowolny przycisk • użyj - / + u góry, aby zmienić rozmiar",
+                context.getString(R.string.edit_banner),
                 w / 2f,
                 h - 18f,
                 editBannerPaint
